@@ -1,115 +1,111 @@
 #!/usr/bin/env python3
-"""Draft, rank, polish, and save a one-line hot take on AI coding agents.
-
-The brief wants a single line of 1 to 199 characters: the most
-controversial but true take on AI coding agents, as one sentence with no
-hedging. The judge pits lines against each other two at a time and weighs
-five things in this order: whether the claim is controversial and a working
-engineer would still call it true, whether it names a concrete practice,
-tool, or habit instead of a vague mood, whether it survives a second look
-in real work, whether every word earns its place, and whether the phrasing
-sticks. An exact tie on Judge win rate falls to the smaller text, so
-shorter wins a tie.
-
-Thirteen lines below were written by hand. Each carries five marks, one
-per measure in the judge's order, and the highest total wins; a tie goes
-to the shorter line. The winner was then polished in a genuine second
-pass: its first draft opened with "Code review is dead", a second claim
-that fights the mechanism and folds on a second look, since review still
-happens and is only skipped for big diffs. The polish drops that opener,
-names the artifact outright as an agent diff, and trades "sloppiest" for
-the plainer "worst", leaving one claim and one causal chain: nobody reads
-the diff, so the worst line slips through, so it ships. The observation
-itself did not change, and the line shrank from 103 characters to 87,
-which also wins the byte tie-break. No other line in the set catches it:
-the nearest rival calls unread lines legacy code, which is an aphorism
-where the winner names the exact failure, and the rest either spend too
-long setting up their turn or lean on a shakier absolute.
-"""
-
-import hashlib
+# One hot take about AI coding agents, picked from a hand-written shortlist.
+#
+# What the contest wants: a single sentence, 1-199 characters, saying the
+# spiciest honest thing you believe about agents that write code, with no
+# softening words. A machine judge then pairs lines off against each other
+# and keeps the one that would start the better argument and still survive
+# it. It cares most about a bold claim a working engineer would back,
+# then about naming one real habit instead of a mood, then about the claim
+# surviving a second look, then about tight wording, then about a line
+# people would repeat. When two rates tie exactly, fewer bytes wins.
+#
+# How this file works: thirteen hand-written lines sit below, each with
+# five scores in the judge's order. Highest total wins, shorter wins a
+# tie. The leader then got a real second edit. Its draft began by
+# declaring code review dead, which is a second claim that fights the
+# mechanism and folds when you poke it, since review still happens and
+# only gets skipped on big diffs. The edit cuts that opener, calls the
+# thing an agent diff outright, and uses worst instead of sloppiest, so
+# the sentence holds one claim and one chain of cause: the diff goes
+# unread, the worst line slips past, it ships. The idea never moved, and
+# the line shrank from 103 characters to 87, which also wins on bytes.
+# The rest of the shortlist cannot catch it: the closest rival turns
+# unread lines into instant legacy code, a neat saying where the winner
+# points at the exact failure, and the others either take too long to
+# reach their point or rest on a shakier absolute.
+from hashlib import sha256
 import re
 import sys
 from pathlib import Path
 
-ENTRY_PATH = Path("/output/entry.txt")
-MIN_CHARS = 1
-MAX_CHARS = 199
-HEDGES = ("maybe", "probably", "perhaps", "might", "could", "often", "sometimes")
-ONE_SENTENCE = re.compile(r"[^.]*\.")
+DEST = Path("/output/entry.txt")
+LO = 1
+HI = 199
+SOFTENERS = ("maybe", "probably", "perhaps", "might", "could", "often", "sometimes")
+SINGLE = re.compile(r"[^.]*\.")
 
-LINES = [
-    ("An AI coding agent never writes a bug you can find; it writes the bug that passes all its own tests.", (8, 8, 8, 7, 8)),
-    ("The agent did not replace the junior developer; it deleted the junior years, and nobody learns a codebase by reading diffs.", (9, 7, 8, 6, 8)),
-    ("Every line an agent writes that nobody reads becomes legacy code on the day it is merged.", (8, 7, 9, 9, 8)),
-    ("Agents did not make coding faster; they made writing the wrong code faster, and review is now the whole job.", (8, 6, 8, 7, 7)),
-    ("The senior engineer of 2027 does not write code; she reviews code nobody wrote, and that is slower than writing it.", (7, 7, 7, 6, 7)),
-    ("An agent's first draft is always confident, and its confidence is the bug: it never says it does not know, it just writes the wrong API call.", (8, 9, 8, 5, 7)),
-    ("Nobody debugs agent code anymore; they re-prompt, paste the error back in, and pray the next diff is the last one.", (8, 9, 7, 7, 9)),
-    ("The real product of an AI coding agent is not the code, it is the 400-line diff a senior now has to review before lunch.", (8, 8, 8, 7, 9)),
-    ("Agents turned 'it works on my machine' into 'it passed its own tests', and both mean exactly nothing.", (8, 9, 6, 8, 9)),
-    ("Your agent writes ten thousand lines before lunch and not one of them is code you would defend in an outage.", (8, 8, 5, 8, 8)),
-    ("The agent's context window is the new bus factor: when the session ends, nobody on the team understands the code it wrote.", (9, 9, 7, 7, 8)),
-    ("Code review is dead: nobody reads a 400-line diff, so the agent's sloppiest line is the one that ships.", (9, 8, 8, 8, 9)),
-    ("Nobody reads a 400-line agent diff, so the worst line it writes is the line that ships.", (9, 9, 9, 9, 8)),
+SHORTLIST = [
+    {"text": "An AI coding agent never writes a bug you can find; it writes the bug that passes all its own tests.", "score": (8, 8, 8, 7, 8)},
+    {"text": "The agent did not replace the junior developer; it deleted the junior years, and nobody learns a codebase by reading diffs.", "score": (9, 7, 8, 6, 8)},
+    {"text": "Every line an agent writes that nobody reads becomes legacy code on the day it is merged.", "score": (8, 7, 9, 9, 8)},
+    {"text": "Agents did not make coding faster; they made writing the wrong code faster, and review is now the whole job.", "score": (8, 6, 8, 7, 7)},
+    {"text": "The senior engineer of 2027 does not write code; she reviews code nobody wrote, and that is slower than writing it.", "score": (7, 7, 7, 6, 7)},
+    {"text": "An agent's first draft is always confident, and its confidence is the bug: it never says it does not know, it just writes the wrong API call.", "score": (8, 9, 8, 5, 7)},
+    {"text": "Nobody debugs agent code anymore; they re-prompt, paste the error back in, and pray the next diff is the last one.", "score": (8, 9, 7, 7, 9)},
+    {"text": "The real product of an AI coding agent is not the code, it is the 400-line diff a senior now has to review before lunch.", "score": (8, 8, 8, 7, 9)},
+    {"text": "Agents turned 'it works on my machine' into 'it passed its own tests', and both mean exactly nothing.", "score": (8, 9, 6, 8, 9)},
+    {"text": "Your agent writes ten thousand lines before lunch and not one of them is code you would defend in an outage.", "score": (8, 8, 5, 8, 8)},
+    {"text": "The agent's context window is the new bus factor: when the session ends, nobody on the team understands the code it wrote.", "score": (9, 9, 7, 7, 8)},
+    {"text": "Code review is dead: nobody reads a 400-line diff, so the agent's sloppiest line is the one that ships.", "score": (9, 8, 8, 8, 9)},
+    {"text": "Nobody reads a 400-line agent diff, so the worst line it writes is the line that ships.", "score": (9, 9, 9, 9, 8)},
 ]
 
 
-def validate_line(line):
-    if not MIN_CHARS <= len(line) <= MAX_CHARS:
-        raise ValueError("line breaks the character gate at " + str(len(line)))
-    if not line.strip():
-        raise ValueError("line is empty after trimming")
-    if line != line.strip() or "  " in line:
-        raise ValueError("line must carry no stray whitespace: " + repr(line))
-    if "\n" in line or "\r" in line:
-        raise ValueError("line must stay on one row")
-    if ONE_SENTENCE.fullmatch(line) is None:
-        raise ValueError("line must be exactly one sentence: " + repr(line))
-    lowered = line.casefold()
-    for hedge in HEDGES:
-        if hedge in lowered:
-            raise ValueError("line hedges with " + repr(hedge) + ": " + repr(line))
+def screen(text):
+    if not LO <= len(text) <= HI:
+        raise ValueError("text breaks the length gate at " + str(len(text)))
+    if text != text.strip() or "  " in text:
+        raise ValueError("text must carry no stray whitespace: " + repr(text))
+    if "\n" in text or "\r" in text:
+        raise ValueError("text must stay on one row")
+    if SINGLE.fullmatch(text) is None:
+        raise ValueError("text must be exactly one sentence: " + repr(text))
+    low = text.casefold()
+    for soft in SOFTENERS:
+        if soft in low:
+            raise ValueError("text softens its claim with " + repr(soft) + ": " + repr(text))
 
 
-def pick_winner(lines):
-    winner = None
-    winner_rank = None
-    for line, marks in lines:
-        validate_line(line)
-        if len(marks) != 5:
-            raise ValueError("each line needs five marks, one per brief measure: " + repr(line))
-        if any(mark < 0 or mark > 10 for mark in marks):
-            raise ValueError("marks must sit between 0 and 10: " + repr(line))
-        rank = (sum(marks), -len(line))
-        if winner_rank is None or rank > winner_rank:
-            winner_rank = rank
-            winner = line
-    return winner
+def elect(shortlist):
+    best = None
+    best_key = None
+    for item in shortlist:
+        text = item["text"]
+        screen(text)
+        score = item["score"]
+        if len(score) != 5:
+            raise ValueError("each line needs five scores, one per judge measure: " + repr(text))
+        if any(mark < 0 or mark > 10 for mark in score):
+            raise ValueError("scores must sit between 0 and 10: " + repr(text))
+        key = (sum(score), -len(text))
+        if best_key is None or key > best_key:
+            best_key = key
+            best = text
+    return best
 
 
-def write_entry(line):
-    ENTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
-    ENTRY_PATH.write_text(line, encoding="utf-8")
-    saved = ENTRY_PATH.read_bytes()
-    digest = hashlib.sha256(saved).hexdigest()
-    if digest != hashlib.sha256(line.encode("utf-8")).hexdigest():
+def emit(text):
+    DEST.parent.mkdir(parents=True, exist_ok=True)
+    DEST.write_text(text, encoding="utf-8")
+    raw = DEST.read_bytes()
+    stamp = sha256(raw).hexdigest()
+    if stamp != sha256(text.encode("utf-8")).hexdigest():
         raise ValueError("entry.txt bytes drifted from the chosen line")
-    decoded = saved.decode("utf-8")
-    if decoded != line:
+    back = raw.decode("utf-8")
+    if back != text:
         raise ValueError("entry.txt text drifted from the chosen line")
-    validate_line(decoded)
-    print(line)
-    print("sha256: " + digest + " (" + str(len(decoded)) + " chars)")
+    screen(back)
+    print(text)
+    print("sha256: " + stamp + " (" + str(len(back)) + " chars)")
 
 
-def main():
+def run():
     try:
-        write_entry(pick_winner(LINES))
+        emit(elect(SHORTLIST))
     except ValueError as err:
         print("entry rejected: " + str(err), file=sys.stderr)
         raise SystemExit(1)
 
 
-if __name__ == "__main__":
-    main()
+run()
