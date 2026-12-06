@@ -70,8 +70,12 @@ def screen(text):
 def elect(shortlist):
     best = None
     best_key = None
+    seen = set()
     for item in shortlist:
         text = item["text"]
+        if text in seen:
+            raise ValueError("shortlist holds a repeated line: " + repr(text))
+        seen.add(text)
         screen(text)
         score = item["score"]
         if len(score) != 5:
